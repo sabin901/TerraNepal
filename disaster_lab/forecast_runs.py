@@ -9,11 +9,13 @@ import os
 from pathlib import Path
 import sqlite3
 import subprocess
+import threading
 import time
 import urllib.parse
 from weather import PLACES, MODELS, normalize
 
 ENDPOINT = 'https://single-runs-api.open-meteo.com/v1/forecast'
+_DB_LOCK = threading.Lock()
 
 def run_time(value):
     parsed = dt.datetime.fromisoformat(value.replace('Z', '+00:00'))
@@ -78,7 +80,7 @@ def collect(root, place_id, model, run):
         normalized = normalize_run(json.loads(raw), place, initialized, model)
     except (ValueError, TypeError, KeyError) as exc:
         error = str(exc)
-    with contextlib.closing(sqlite3.connect(root/'runs.sqlite')) as db, db:
+    with _DB_LOCK, contextlib.closing(sqlite3.connect(root/'runs.sqlite', timeout=30.0)) as db, db:
         db.execute('CREATE TABLE IF NOT EXISTS fetches (id INTEGER PRIMARY KEY, place_id TEXT, model TEXT, requested_run TEXT, fetched_at TEXT, url TEXT, sha256 TEXT, status TEXT, normalized TEXT, error TEXT)')
         db.execute('INSERT INTO fetches VALUES (NULL,?,?,?,?,?,?,?,?,?)',
             (place_id,model,initialized.isoformat(),fetched,url,sha,
