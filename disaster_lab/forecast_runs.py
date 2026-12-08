@@ -63,10 +63,11 @@ def collect(root, place_id, model, run):
     except (OSError, subprocess.TimeoutExpired) as exc:
         result = subprocess.CompletedProcess([],1,getattr(exc,'stdout',None) or b'',str(exc).encode())
     raw = result.stdout; sha = hashlib.sha256(raw).hexdigest(); path = raw_dir/(sha+'.json')
-    try:
-        with path.open('xb') as out: out.write(raw)
-    except FileExistsError:
-        if path.read_bytes()!=raw: raise ValueError('Raw response integrity collision')
+    with _DB_LOCK:
+        try:
+            with path.open('xb') as out: out.write(raw)
+        except FileExistsError:
+            if path.read_bytes()!=raw: raise ValueError('Raw response integrity collision')
     fetched = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
     error = None; normalized = None
     try:

@@ -105,7 +105,7 @@ def collect(root,at=None,rolling_only=False):
                 report['collection_errors'].append({'place_id':place_id,'model':model,'error':str(exc)[:300]})
                 print('::warning::Original-run acquisition failed for '+key)
                 checkpoint();continue
-            with contextlib.closing(sqlite3.connect(research/'runs.sqlite')) as db:
+            with forecast_runs._DB_LOCK, contextlib.closing(sqlite3.connect(research/'runs.sqlite', timeout=30.0)) as db:
                 db.row_factory=sqlite3.Row
                 r=dict(db.execute('SELECT * FROM fetches WHERE place_id=? AND model=? AND requested_run=? AND sha256=? ORDER BY id DESC LIMIT 1',(place_id,model,init,result['sha256'])).fetchone())
             path=retain(root,'original_run',r,(research/'raw'/(r['sha256']+'.json')).read_bytes())
